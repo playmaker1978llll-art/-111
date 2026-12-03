@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0d0d">
+  <title>星海社区</title>
+  <link rel="stylesheet" href="community.css">
+  <link rel="stylesheet" href="organizations.css">
+  <link rel="stylesheet" href="organization-profile.css">
+  <link rel="stylesheet" href="organization-space.css">
+  <script src="particle-ocean.js" defer></script>
+  <script src="community-storage.js" defer></script>
+  <script src="community.js" defer></script>
+  <script src="organization-space.js" defer></script>
+  <script src="organization-profile.js" defer></script>
+  <script src="organizations.js" defer></script>
+  <script src="organization-landscape.js" defer></script>
+</head>
+<body>
+  <canvas id="particle-ocean" aria-hidden="true"></canvas>
+
+  <nav class="view-navigation" aria-label="社区导航">
+    <div class="view-tabs" role="tablist" aria-label="选择当前界面">
+      <canvas id="view-pill" aria-hidden="true"></canvas>
+      <button id="home-tab" class="view-tab" type="button" role="tab" aria-controls="home-view" aria-selected="true">主页</button>
+      <button id="organization-tab" class="view-tab" type="button" role="tab" aria-controls="organization-view" aria-selected="false" tabindex="-1">组织</button>
+    </div>
+  </nav>
+
+  <main>
+    <section id="home-view" class="lobby" role="tabpanel" aria-labelledby="home-tab">
+      <section class="stage" aria-label="版块封面">
+        <div id="cover-screen" class="cover-screen">
+          <img id="cover-image" src="community-assets/chat-cover.webp" alt="暮色中的海边信号站" fetchpriority="high">
+        </div>
+      </section>
+
+      <div class="switcher">
+        <canvas class="selection-line" aria-hidden="true"></canvas>
+        <div class="channels" role="group" aria-label="选择社区版块">
+          <button class="channel channel-chat" type="button" data-section="chat" aria-pressed="true" aria-label="聊天室"></button>
+          <button class="channel channel-forum" type="button" data-section="forum" aria-pressed="false" aria-label="论坛" style="--slot: 1; --distance: 1"></button>
+        </div>
+      </div>
+
+      <section class="section-intro" aria-labelledby="section-name">
+        <h1 id="section-name" aria-live="polite">聊天室</h1>
+        <button id="enter-section" class="primary-button" type="button" aria-haspopup="dialog">
+          <span id="enter-label">进入聊天室</span><span class="arrow-icon" aria-hidden="true"></span>
+        </button>
+      </section>
+    </section>
+
+    <section id="organization-view" class="organization-view" data-mode="orbit" role="tabpanel" aria-labelledby="organization-tab" tabindex="0" hidden>
+      <canvas class="org-landscape" aria-hidden="true"></canvas>
+      <div class="org-time-control">
+        <button id="org-time-toggle" class="org-time-toggle" type="button" aria-expanded="false" aria-controls="org-time-panel" aria-label="设置组织时间">
+          <span class="org-time-icon" aria-hidden="true"></span>
+          <span class="org-time-title" aria-hidden="true">时间设置</span>
+          <span id="org-time-value" aria-hidden="true">--:--</span>
+          <span class="org-time-chevron" aria-hidden="true"></span>
+        </button>
+        <div id="org-time-panel" class="org-time-panel" inert>
+          <div class="org-time-body">
+            <input id="org-preview-time" type="range" min="0" max="1439" step="1" value="0" aria-label="预览组织时间">
+            <div class="org-time-marks" aria-hidden="true">
+              <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:59</span>
+            </div>
+            <div class="org-time-actions">
+              <button id="org-time-reset" type="button" disabled>恢复本地时间</button>
+              <button id="org-time-lock" class="org-action" type="button" disabled>锁定此时间</button>
+            </div>
+            <p id="org-time-status" class="org-time-status" role="status"></p>
+          </div>
+        </div>
+      </div>
+      <div class="org-workspace">
+        <header class="org-directory-header" id="org-directory-header" hidden>
+          <button id="org-back" class="org-text-button" type="button"><span aria-hidden="true">‹</span> 返回</button>
+          <div class="org-directory-heading">
+            <h1 id="org-directory-title" tabindex="-1">全部组织</h1>
+            <span id="org-directory-count" class="org-count"></span>
+          </div>
+        </header>
+
+        <div class="org-preview" id="org-preview">
+          <figure class="org-cover">
+            <img id="org-cover-image" src="community-assets/my-organization/cover.webp" alt="默认组织封面">
+          </figure>
+          <span class="org-preview-light" aria-hidden="true"></span>
+        </div>
+
+        <section class="org-island-section" aria-label="组织岛屿">
+          <div class="org-rail-controls" id="org-rail-controls">
+            <div class="org-rail-link">
+              <canvas class="org-rail-embers" aria-hidden="true"></canvas>
+              <button id="org-mine" class="org-text-button" type="button">
+                <span class="org-rail-arrows" aria-hidden="true">‹‹</span> 我的组织 <span id="org-mine-count" class="org-count"></span>
+              </button>
+            </div>
+            <div class="org-rail-link">
+              <canvas class="org-rail-embers" aria-hidden="true"></canvas>
+              <button id="org-all" class="org-text-button" type="button">
+                全部组织 <span id="org-all-count" class="org-count"></span> <span class="org-rail-arrows" aria-hidden="true">››</span>
+              </button>
+            </div>
+          </div>
+          <div class="org-islands" id="org-islands"></div>
+          <div class="org-empty" id="org-empty" hidden>
+            <p>当前浏览器暂无组织。</p>
+            <button class="org-action" type="button" data-create-organization>创建组织</button>
+          </div>
+        </section>
+
+        <div class="org-selection" id="org-selection">
+          <h1 id="org-selection-name" aria-live="polite">创建组织</h1>
+          <p id="org-selection-description" hidden></p>
+          <button class="org-action" type="button" id="org-create-action" data-create-organization>
+            创建组织 <span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <p class="org-status" id="org-status" role="status"></p>
+      </div>
+      <article class="org-profile" id="org-profile" aria-labelledby="org-profile-name" hidden>
+        <header class="org-profile-bar">
+          <button class="org-profile-bar-button org-profile-back" id="org-profile-back" type="button"><span>‹ 返回组织</span></button>
+          <nav class="org-profile-nav" aria-label="组织功能">
+            <button class="org-profile-bar-button" type="button" aria-haspopup="dialog" data-space-panel="members"><span>成员</span></button>
+            <button class="org-profile-bar-button" type="button" aria-haspopup="dialog" data-space-panel="forum"><span>内部吧</span></button>
+            <button class="org-profile-bar-button" type="button" aria-haspopup="dialog" data-space-panel="announcements"><span>公告</span></button>
+            <button class="org-profile-bar-button" type="button" aria-haspopup="dialog" data-space-panel="territory"><span>领地</span></button>
+            <button class="org-profile-bar-button" type="button" aria-haspopup="dialog" data-space-panel="admin"><span>管理后台</span></button>
+          </nav>
+          <button class="org-profile-bar-button org-profile-edit" id="org-profile-edit" type="button" hidden><span>编辑专页</span></button>
+          <button class="org-profile-bar-button org-profile-edit" id="org-space-exit-preview" type="button" hidden><span>结束预览</span></button>
+        </header>
+        <div class="org-profile-hero" id="org-profile-hero">
+          <img data-profile-photo="cover" alt="">
+          <div class="org-profile-hero-copy">
+            <h1 id="org-profile-name" tabindex="-1">我的组织</h1>
+            <p data-profile-text="description"></p>
+          </div>
+          <button class="org-profile-scroll" id="org-profile-scroll" type="button" aria-label="查看组织介绍"><span aria-hidden="true"></span></button>
+        </div>
+        <section class="org-profile-intro" id="org-profile-intro">
+          <div class="org-profile-inner org-profile-intro-layout">
+            <div class="org-profile-copy">
+              <h2 id="org-profile-about-title" data-profile-text="aboutTitle" tabindex="-1"></h2>
+              <p data-profile-text="aboutText"></p>
+            </div>
+            <div class="org-profile-arches">
+              <figure><img data-profile-photo="study" alt=""><figcaption data-profile-text="studyCaption"></figcaption></figure>
+              <figure><img data-profile-photo="studio" alt=""><figcaption data-profile-text="studioCaption"></figcaption></figure>
+            </div>
+          </div>
+        </section>
+        <section class="org-profile-feature">
+          <img data-profile-photo="feature" alt="">
+          <p data-profile-text="featureText"></p>
+        </section>
+        <section class="org-profile-gallery">
+          <div class="org-profile-inner">
+            <h2 data-profile-text="galleryTitle"></h2>
+            <div class="org-profile-gallery-layout">
+              <figure><img data-profile-photo="street" alt=""><figcaption data-profile-text="streetCaption"></figcaption></figure>
+              <figure><img data-profile-photo="detail" alt=""><figcaption data-profile-text="detailCaption"></figcaption></figure>
+              <figure><img data-profile-photo="reflection" alt=""><figcaption data-profile-text="reflectionCaption"></figcaption></figure>
+            </div>
+          </div>
+        </section>
+        <footer class="org-profile-footer">
+          <button class="org-profile-bar-button" id="org-profile-top" type="button">回到顶部 <span aria-hidden="true">↑</span></button>
+        </footer>
+      </article>
+    </section>
+  </main>
+
+  <dialog id="section-dialog" class="section-dialog" aria-labelledby="dialog-name">
+    <div class="dialog-layout">
+      <header class="dialog-header">
+        <div>
+          <h2 id="dialog-name"></h2>
+          <p>本地体验 · 内容保存在当前浏览器</p>
+        </div>
+        <form method="dialog">
+          <button class="close-button" type="submit" aria-label="返回社区首页" autofocus>×</button>
+        </form>
+      </header>
+      <div class="dialog-content">
+        <p id="entries-empty" class="empty-state"></p>
+        <div id="entries" class="entries" role="log" aria-label="版块内容"></div>
+      </div>
+      <form id="entry-form" class="entry-form">
+        <label id="post-title-label" class="entry-title" hidden>
+          帖子标题
+          <input id="post-title" name="title" type="text" maxlength="90" autocomplete="off">
+        </label>
+        <div class="entry-compose">
+          <textarea id="entry-body" name="body" placeholder="输入消息" aria-label="消息内容" maxlength="3000" required rows="2"></textarea>
+          <button id="send-entry" type="submit" class="primary-button">发送</button>
+        </div>
+        <p id="entry-status" class="entry-status" role="status"></p>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="org-create-dialog" class="section-dialog org-create-dialog" aria-labelledby="org-create-title">
+    <div class="dialog-layout">
+      <header class="dialog-header">
+        <h2 id="org-create-title">创建组织</h2>
+        <button id="org-create-close" class="close-button" type="button" aria-label="关闭创建组织">×</button>
+      </header>
+      <form id="org-create-form" class="org-create-form">
+        <label>组织名称
+          <input id="org-name-input" name="name" maxlength="36" required autocomplete="off" autofocus>
+        </label>
+        <label>组织简介（选填）
+          <textarea name="description" maxlength="180" rows="3"></textarea>
+        </label>
+        <label>上传封面（选填）
+          <input id="org-file-input" name="image" type="file" accept="image/*">
+        </label>
+        <img id="org-file-preview" class="org-file-preview" alt="将使用的封面" hidden>
+        <p id="org-create-status" class="org-status" role="status"></p>
+        <button id="org-create-submit" class="org-action" type="submit">创建组织</button>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="org-profile-dialog" class="section-dialog org-profile-dialog" aria-labelledby="org-profile-editor-heading">
+    <header class="dialog-header">
+      <h2 id="org-profile-editor-heading">编辑组织专页</h2>
+      <button class="close-button" id="org-profile-edit-close" type="button" aria-label="关闭编辑">×</button>
+    </header>
+    <form id="org-profile-form" class="org-profile-form">
+      <div class="org-profile-fields">
+        <fieldset>
+          <legend>页面配色</legend>
+          <div class="org-profile-theme-fields">
+            <label>配色方式
+              <select name="themeMode">
+                <option value="default">默认配色</option>
+                <option value="custom">自定义颜色</option>
+                <option value="cover">跟随封面主色</option>
+              </select>
+            </label>
+            <label id="org-profile-theme-picker" hidden>主题色
+              <input type="color" name="themeColor" value="#1e2b25">
+            </label>
+          </div>
+          <div class="org-profile-theme-preview" id="org-profile-theme-preview">
+            <span>导航底色</span>
+            <span>内容底色</span>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>首屏</legend>
+          <label>组织名称<input name="name" required maxlength="36" autocomplete="off" autofocus></label>
+          <label>封面简介<textarea name="description" rows="2" maxlength="240"></textarea></label>
+          <div data-edit-photo="cover"></div>
+        </fieldset>
+        <fieldset>
+          <legend>组织介绍</legend>
+          <label>标题<input name="aboutTitle" maxlength="48"></label>
+          <label>正文<textarea name="aboutText" rows="4" maxlength="1200"></textarea></label>
+          <div class="org-profile-image-fields">
+            <div data-edit-photo="study"></div><div data-edit-photo="studio"></div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>整幅展示</legend>
+          <label>图片上的文字<textarea name="featureText" rows="2" maxlength="120"></textarea></label>
+          <div data-edit-photo="feature"></div>
+        </fieldset>
+        <fieldset>
+          <legend>影像集</legend>
+          <label>标题<input name="galleryTitle" maxlength="48"></label>
+          <div class="org-profile-image-fields">
+            <div data-edit-photo="street"></div><div data-edit-photo="detail"></div><div data-edit-photo="reflection"></div>
+          </div>
+        </fieldset>
+      </div>
+      <div class="org-profile-editor-footer">
+        <p id="org-profile-edit-status" role="status"></p>
+        <button class="org-action" type="submit">保存修改</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="section-dialog org-space-dialog" id="org-space-dialog" aria-labelledby="org-space-title">
+    <header class="dialog-header">
+      <div>
+        <h2 id="org-space-title" tabindex="-1"></h2>
+        <p id="org-space-identity" hidden></p>
+      </div>
+      <form method="dialog">
+        <button class="close-button" type="submit" aria-label="关闭组织功能">×</button>
+      </form>
+    </header>
+    <div class="org-space-content" id="org-space-content"></div>
+    <p class="org-space-status" id="org-space-status" role="status"></p>
+  </dialog>
+  <template id="org-profile-photo-field">
+    <div class="org-profile-photo-field">
+      <img alt="">
+      <label><span></span><input type="file" accept="image/*"></label>
+      <label class="org-profile-caption-field">图注<input maxlength="80"></label>
+    </div>
+  </template>
+</body>
+</html>
