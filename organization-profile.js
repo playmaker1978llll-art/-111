@@ -4,6 +4,9 @@ window.initOrganizationProfile = function initOrganizationProfile(saveProfile) {
   const heading = document.querySelector("#org-profile-name");
   const intro = document.querySelector("#org-profile-intro");
   const aboutTitle = document.querySelector("#org-profile-about-title");
+  const about = document.querySelector("#org-profile-about");
+  const overview = document.querySelector("#org-profile-board");
+  const overviewTitle = document.querySelector("#org-profile-board-title");
   const edit = document.querySelector("#org-profile-edit");
   const dialog = document.querySelector("#org-profile-dialog");
   const form = document.querySelector("#org-profile-form");
@@ -16,12 +19,13 @@ window.initOrganizationProfile = function initOrganizationProfile(saveProfile) {
   const themeColor = form.elements.namedItem("themeColor");
   const themePicker = document.querySelector("#org-profile-theme-picker");
   const themePreview = document.querySelector("#org-profile-theme-preview");
-  const themeTargets = [article, document.querySelector("#org-space-dialog")];
   const defaultThemeColor = "#1e2b25";
   // Pre-sampled from the bundled cover so the same palette works from file://.
   const defaultCoverColor = "#427cac";
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const space = window.initOrganizationSpace(article);
+  const boards = window.communityBoards;
+  const exitPreview = document.querySelector("#org-space-exit-preview");
+  const shortcuts = [...article.querySelectorAll("[data-space-panel]")];
   const defaults = {
     aboutTitle: "关于组织",
     aboutText: "把来自不同地方的灵感、作品和记录，收进同一座岛。",
@@ -157,12 +161,32 @@ window.initOrganizationProfile = function initOrganizationProfile(saveProfile) {
   themeMode.addEventListener("change", refreshThemePreview);
   themeColor.addEventListener("input", refreshThemePreview);
 
-  function show(record) {
+  function refreshBoard() {
+    const previewing = Boolean(boards.getPreview(current.id));
+    edit.hidden = previewing;
+    exitPreview.hidden = !previewing;
+    if (!overview.hidden) window.showOrganizationBoard(current, overview);
+  }
+
+  exitPreview.addEventListener("click", () => {
+    boards.setPreview(current.id, null);
+    refreshBoard();
+    edit.focus({ preventScroll: true });
+  });
+
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && current && !article.hidden) refreshBoard();
+  });
+
+  function show(record, showAbout) {
     current = record;
-    for (const target of themeTargets) applyTheme(target, record.profile?.theme?.accent);
+    overview.hidden = showAbout;
+    about.hidden = !showAbout;
+    applyTheme(article, record.profile?.theme?.accent);
     heading.textContent = record.name;
     heading.toggleAttribute("data-long-name", [...heading.textContent].length > 8);
-    space.show(record);
+    for (const link of shortcuts) link.href = boards.boardURL(link.dataset.spacePanel, record.id);
+    refreshBoard();
     updateBar();
     for (const element of textNodes) {
       const key = element.dataset.profileText;
@@ -185,8 +209,10 @@ window.initOrganizationProfile = function initOrganizationProfile(saveProfile) {
   window.addEventListener("scroll", updateBar, { passive: true });
 
   document.querySelector("#org-profile-scroll").addEventListener("click", () => {
-    intro.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth" });
-    if (!aboutTitle.hidden) aboutTitle.focus({ preventScroll: true });
+    const section = about.hidden ? overview : intro;
+    const target = about.hidden ? overviewTitle : aboutTitle;
+    section.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth" });
+    if (!target.hidden) target.focus({ preventScroll: true });
   });
   document.querySelector("#org-profile-top").addEventListener("click", () => {
     window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
@@ -268,5 +294,8 @@ window.initOrganizationProfile = function initOrganizationProfile(saveProfile) {
     }
   });
 
-  return { article, heading, show };
+  return {
+    article, heading, show,
+    scrollToAbout() { intro.scrollIntoView({ behavior: "instant" }); }
+  };
 };

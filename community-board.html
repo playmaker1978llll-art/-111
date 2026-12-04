@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>安域社区</title>
+  <link rel="stylesheet" href="organization-space.css">
+  <link rel="stylesheet" href="community-board.css">
+  <script src="community-storage.js" defer></script>
+  <script src="community-board-data.js" defer></script>
+  <script src="organization-space.js" defer></script>
+  <script src="community-board.js" defer></script>
+</head>
+<body class="board-page">
+  <header class="board-top">
+    <div class="board-wrap board-top-inner">
+      <a class="board-brand" href="index.html">安域社区</a>
+      <nav id="board-nav" class="board-top-nav" aria-label="社区功能"></nav>
+    </div>
+  </header>
+  <main class="board-wrap board-main" id="board-page">
+    <div class="board-breadcrumb" id="board-breadcrumb"></div>
+    <header class="board-mast">
+      <div>
+        <h1 id="board-title">安域社区</h1>
+        <p id="board-context" class="board-context" hidden></p>
+      </div>
+      <div id="board-actions" class="board-actions"></div>
+    </header>
+    <p class="board-status" id="board-status" role="status"></p>
+    <div id="board-content" aria-busy="true"></div>
+  </main>
+</body>
+</html>

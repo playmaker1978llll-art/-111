@@ -1,57 +1,14 @@
-window.initOrganizationSpace = function initOrganizationSpace(profile) {
-  const dialog = document.querySelector("#org-space-dialog");
-  const title = document.querySelector("#org-space-title");
-  const identity = document.querySelector("#org-space-identity");
-  const content = document.querySelector("#org-space-content");
-  const status = document.querySelector("#org-space-status");
-  const edit = profile.querySelector("#org-profile-edit");
-  const exitPreview = profile.querySelector("#org-space-exit-preview");
-  const useStore = window.communityStorage.run;
-  const founder = "founder";
-  const panels = {
-    members: "成员",
-    forum: "内部吧",
-    announcements: "公告",
-    territory: "领地",
-    admin: "管理后台"
-  };
-  const feeds = {
-    forum: { permission: "post", action: "发布帖子", empty: "还没有内部帖子。", readOnly: "当前等级可以阅读内部帖子。" },
-    announcements: { permission: "announce", action: "发布公告", empty: "还没有公告。", readOnly: "当前等级可以查看公告。" },
-    territory: { permission: "territory", action: "保存记录", empty: "还没有领地记录。" }
-  };
-  let key;
-  let panel;
-  let workspace;
-  let previewId;
+window.renderOrganizationSpace = function renderOrganizationSpace({ organization, workspace, actor, panel, content, status }) {
+  const { founder, roleOf, allowed, setPreview, changeWorkspace } = window.communityBoards;
   let writing = false;
 
-  function defaults() {
-    return {
-      roles: [
-        { id: founder, name: "国王", level: 100 },
-        { id: "merit", name: "功臣", level: 70, post: true, announce: true },
-        { id: "executor", name: "执行者", level: 40, post: true, announce: false },
-        { id: "member", name: "成员", level: 10, post: false, announce: false }
-      ],
-      members: [{ id: founder, name: "创始人", roleId: founder }],
-      territoryMin: "executor",
-      entries: []
-    };
-  }
-
-  function roleOf(state, id) {
-    return state.roles.find(role => role.id === id);
-  }
-
-  function allowed(state, memberId, permission) {
-    if (memberId === founder) return true;
-    const member = state.members.find(item => item.id === memberId);
-    const role = member && roleOf(state, member.roleId);
-    if (!role || permission === "admin") return false;
-    if (permission === "territory") return role.level >= roleOf(state, state.territoryMin).level;
-    return Boolean(role[permission]);
-  }
+  const shell = document.createElement("div");
+  shell.className = "board-space";
+  const space = document.createElement("div");
+  space.className = "org-space-content";
+  shell.append(space);
+  content.replaceChildren(shell);
+  content = space;
 
   function element(tag, text = "", options = {}) {
     const node = document.createElement(tag);
@@ -79,45 +36,18 @@ window.initOrganizationSpace = function initOrganizationSpace(profile) {
     return select;
   }
 
-  function readWorkspace() {
-    return useStore("settings", "readonly", store => store.get(key)).then(saved => saved ?? defaults());
-  }
-
-  async function changeWorkspace(permission, update, message) {
+  async function change(permission, update, message) {
     if (writing) return;
     writing = true;
     status.textContent = "";
-    const actor = previewId ?? founder;
-    const storageKey = key;
-    const activePanel = panel;
-    const formId = content.contains(document.activeElement) ? document.activeElement.form?.id : null;
-    let next;
-    let reason;
+    const formId = document.activeElement?.form?.id;
     try {
-      await useStore("settings", "readwrite", store => {
-        const request = store.get(storageKey);
-        request.addEventListener("success", () => {
-          const live = request.result ?? defaults();
-          try {
-            if (!allowed(live, actor, permission)) throw new Error("当前身份没有这项权限。");
-            update(live, actor);
-            store.put(live, storageKey);
-            next = live;
-          } catch (error) {
-            reason = error.message;
-            store.transaction.abort();
-          }
-        });
-        return request;
-      });
-      if (key === storageKey && panel === activePanel && dialog.open) {
-        workspace = next;
-        render();
-        if (formId) document.getElementById(formId)?.querySelector("[type=submit]")?.focus({ preventScroll: true });
-        status.textContent = message;
-      }
-    } catch {
-      if (key === storageKey && panel === activePanel && dialog.open) status.textContent = reason ?? "保存失败，请重试。";
+      workspace = await changeWorkspace(organization.id, actor, permission, update);
+      render();
+      document.getElementById(formId)?.querySelector("[type=submit]")?.focus({ preventScroll: true });
+      status.textContent = message;
+    } catch (error) {
+      status.textContent = error.message;
     } finally {
       writing = false;
     }
@@ -140,44 +70,36 @@ window.initOrganizationSpace = function initOrganizationSpace(profile) {
     content.append(list);
   }
 
-  function renderFeed(name) {
-    const config = feeds[name];
-    const canUse = allowed(workspace, previewId ?? founder, config.permission);
-    if (name === "territory") {
-      const required = roleOf(workspace, workspace.territoryMin);
-      content.append(element("p", `领地最低等级：${required.name}`, { className: "org-space-rule" }));
-      if (!canUse) {
-        content.append(element("p", "当前成员等级未达到领地使用要求。", { className: "org-space-message" }));
-        return;
-      }
+  function renderTerritory() {
+    const required = roleOf(workspace, workspace.territoryMin);
+    content.append(element("p", "领地最低等级：" + required.name, { className: "org-space-rule" }));
+    if (!allowed(workspace, actor, "territory")) {
+      content.append(element("p", "当前成员等级未达到领地使用要求。", { className: "org-space-message" }));
+      return;
     }
 
-    if (canUse) {
-      const form = element("form", "", { id: "org-space-entry-form", className: "org-space-compose" });
-      form.append(
-        label("标题", element("input", "", { name: "title", required: true, maxLength: 80 })),
-        label("正文", element("textarea", "", { name: "body", required: true, rows: 3, maxLength: 3000 })),
-        button(config.action),
-      );
-      onSubmit(form, data => changeWorkspace(config.permission, (live, actor) => {
-        const heading = data.get("title").trim();
-        const body = data.get("body").trim();
-        if (!heading || !body) throw new Error("请填写标题和正文。");
-        live.entries.push({ panel: name, title: heading, body, author: actor, created: Date.now() });
-      }, "已保存"));
-      content.append(form);
-    } else {
-      content.append(element("p", config.readOnly, { className: "org-space-rule" }));
-    }
+    const form = element("form", "", { id: "org-space-entry-form", className: "org-space-compose" });
+    form.append(
+      label("标题", element("input", "", { name: "title", required: true, maxLength: 80 })),
+      label("正文", element("textarea", "", { name: "body", required: true, rows: 3, maxLength: 3000 })),
+      button("保存记录"),
+    );
+    onSubmit(form, data => change("territory", (live, author) => {
+      const title = data.get("title").trim();
+      const body = data.get("body").trim();
+      if (!title || !body) throw new Error("请填写标题和正文。");
+      live.entries.push({ id: crypto.randomUUID(), panel: "territory", title, body, author, created: Date.now() });
+    }, "已保存"));
+    content.append(form);
 
-    const entries = workspace.entries.filter(entry => entry.panel === name).reverse();
-    if (!entries.length) content.append(element("p", config.empty, { className: "org-space-message" }));
+    const entries = workspace.entries.filter(entry => entry.panel === "territory").reverse();
+    if (!entries.length) content.append(element("p", "还没有领地记录。", { className: "org-space-message" }));
     for (const entry of entries) {
       const item = element("article", "", { className: "org-space-entry" });
-      const author = workspace.members.find(member => member.id === entry.author)?.name;
+      const author = window.communityBoards.authorName(workspace, entry.author);
       const time = new Date(entry.created);
       item.append(element("h3", entry.title), element("p", entry.body),
-        element("time", `${author ?? ""}　${time.toLocaleString("zh-CN")}`, { dateTime: time.toISOString() }));
+        element("time", author + "　" + time.toLocaleString("zh-CN"), { dateTime: time.toISOString() }));
       content.append(item);
     }
   }
@@ -204,7 +126,7 @@ window.initOrganizationSpace = function initOrganizationSpace(profile) {
       );
     }
     form.append(button(role ? "保存等级" : "添加等级"));
-    onSubmit(form, data => changeWorkspace("admin", live => {
+    onSubmit(form, data => change("admin", live => {
       const name = data.get("name").trim();
       if (!name) throw new Error("请输入等级名称。");
       if (live.roles.some(item => item.id !== role?.id && item.name === name)) throw new Error("这个等级名称已存在。");
@@ -228,7 +150,7 @@ window.initOrganizationSpace = function initOrganizationSpace(profile) {
       label("成员等级", roleSelect(member?.roleId ?? "member")),
       button(member ? "保存成员" : "添加成员"),
     );
-    onSubmit(form, data => changeWorkspace("admin", live => {
+    onSubmit(form, data => change("admin", live => {
       const name = data.get("name").trim();
       const roleId = data.get("roleId");
       if (!name) throw new Error("请输入成员名称。");
@@ -240,7 +162,7 @@ window.initOrganizationSpace = function initOrganizationSpace(profile) {
   }
 
   function renderAdmin() {
-    if (!allowed(workspace, previewId ?? founder, "admin")) {
+    if (!allowed(workspace, actor, "admin")) {
       content.append(element("p", "管理后台由创始人使用。", { className: "org-space-message" }));
       return;
     }
@@ -253,7 +175,7 @@ window.initOrganizationSpace = function initOrganizationSpace(profile) {
     const gate = adminGroup("领地准入", "org-admin-gate");
     const gateForm = element("form", "", { id: "org-territory-gate", className: "org-space-inline-form" });
     gateForm.append(label("最低等级", roleSelect(workspace.territoryMin, true)), button("保存领地权限"));
-    onSubmit(gateForm, data => changeWorkspace("admin", live => {
+    onSubmit(gateForm, data => change("admin", live => {
       const roleId = data.get("roleId");
       if (!roleOf(live, roleId)) throw new Error("请选择已有的等级。");
       live.territoryMin = roleId;
@@ -271,66 +193,19 @@ window.initOrganizationSpace = function initOrganizationSpace(profile) {
       for (const member of otherMembers) select.add(new Option(member.name, member.id));
       preview.append(label("成员身份预览", select), button("开始预览"));
       onSubmit(preview, data => {
-        previewId = data.get("memberId");
-        setHeader();
-        dialog.close();
-        exitPreview.focus({ preventScroll: true });
+        setPreview(organization.id, data.get("memberId"));
+        location.assign(window.communityBoards.profileURL(organization.id));
       });
       members.append(preview);
     }
   }
 
   function render() {
-    const scroll = content.scrollTop;
     content.replaceChildren();
-    const member = workspace.members.find(item => item.id === previewId);
-    identity.hidden = !member;
-    if (member) identity.textContent = `身份预览 · ${member.name} · ${roleOf(workspace, member.roleId).name}`;
     if (panel === "members") renderMembers();
     else if (panel === "admin") renderAdmin();
-    else renderFeed(panel);
-    content.scrollTop = scroll;
+    else renderTerritory();
   }
 
-  function setHeader() {
-    edit.hidden = Boolean(previewId);
-    exitPreview.hidden = !previewId;
-  }
-
-  for (const trigger of profile.querySelectorAll("[data-space-panel]")) {
-    trigger.addEventListener("click", async () => {
-      const nextPanel = trigger.dataset.spacePanel;
-      const storageKey = key;
-      panel = nextPanel;
-      title.textContent = panels[nextPanel];
-      identity.hidden = true;
-      content.replaceChildren();
-      status.textContent = "";
-      dialog.showModal();
-      title.focus({ preventScroll: true });
-      try {
-        const saved = await readWorkspace();
-        if (!dialog.open || panel !== nextPanel || key !== storageKey) return;
-        workspace = saved;
-        render();
-      } catch {
-        if (dialog.open) status.textContent = "读取失败，请关闭后重试。";
-      }
-    });
-  }
-
-  exitPreview.addEventListener("click", () => {
-    previewId = undefined;
-    setHeader();
-    edit.focus({ preventScroll: true });
-  });
-
-  return {
-    show(record) {
-      const nextKey = "organization-workspace:" + record.id;
-      if (nextKey !== key) previewId = undefined;
-      key = nextKey;
-      setHeader();
-    }
-  };
+  render();
 };

@@ -2,13 +2,11 @@
   const sections = {
     chat: {
       name: "聊天室",
-      cover: { src: "community-assets/chat-cover.webp", alt: "暮色中的海边信号站" },
-      empty: "还没有消息，先打个招呼吧。"
+      cover: { src: "community-assets/chat-cover.webp", alt: "暮色中的海边信号站" }
     },
     forum: {
       name: "论坛",
-      cover: { src: "horizon-gallery/assets/scene-3.webp", alt: "余晖照着层叠的山脉" },
-      empty: "还没有帖子，发起第一个话题吧。"
+      cover: { src: "horizon-gallery/assets/scene-3.webp", alt: "余晖照着层叠的山脉" }
     }
   };
 
@@ -24,23 +22,12 @@
   const choices = [...document.querySelectorAll(".channel")];
   const title = document.querySelector("#section-name");
   const enterLabel = document.querySelector("#enter-label");
-  const dialog = document.querySelector("#section-dialog");
-  const dialogName = document.querySelector("#dialog-name");
-  const entryForm = document.querySelector("#entry-form");
-  const postTitleLabel = document.querySelector("#post-title-label");
-  const postTitle = document.querySelector("#post-title");
-  const entryBody = document.querySelector("#entry-body");
-  const sendEntry = document.querySelector("#send-entry");
-  const entryStatus = document.querySelector("#entry-status");
-  const entries = document.querySelector("#entries");
-  const empty = document.querySelector("#entries-empty");
+  const enterLink = document.querySelector("#enter-section");
   const useStore = window.communityStorage.run;
 
-  const formatTime = new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
   let active;
   let customCover;
   let imageRevision = 0;
-  let dialogRevision = 0;
   let connectorTarget;
   let connectorTip;
   let connectorFrame;
@@ -265,6 +252,7 @@
     const selectedIndex = choices.findIndex(choice => choice.dataset.section === section);
     title.textContent = selected.name;
     enterLabel.textContent = "进入" + selected.name;
+    enterLink.href = window.communityBoards.boardURL(section);
     for (const [index, choice] of choices.entries()) {
       const slot = index - selectedIndex;
       const distance = Math.abs(slot);
@@ -305,92 +293,6 @@
       next.focus();
     });
   }
-
-  function renderEntry(entry) {
-    const item = document.createElement("article");
-    item.className = "entry";
-    if (entry.title) {
-      const name = document.createElement("h3");
-      name.textContent = entry.title;
-      item.append(name);
-    }
-    const time = document.createElement("time");
-    time.dateTime = new Date(entry.created).toISOString();
-    time.textContent = formatTime.format(entry.created);
-    const body = document.createElement("p");
-    body.textContent = entry.body;
-    item.append(time, body);
-    return item;
-  }
-
-  async function loadEntries(section, revision) {
-    const history = await useStore("entries", "readonly", store => store.index("section").getAll(section));
-    if (!dialog.open || revision !== dialogRevision) return;
-
-    if (section === "forum") history.reverse();
-    entries.replaceChildren(...history.map(renderEntry));
-    empty.textContent = sections[section].empty;
-    empty.hidden = history.length > 0;
-    const content = entries.parentElement;
-    content.scrollTop = section === "chat" ? content.scrollHeight : 0;
-  }
-
-  document.querySelector("#enter-section").addEventListener("click", async () => {
-    const section = active;
-    const revision = ++dialogRevision;
-    const isForum = section === "forum";
-    dialogName.textContent = sections[section].name;
-    postTitleLabel.hidden = !isForum;
-    postTitle.required = isForum;
-    entryBody.placeholder = isForum ? "写下你的想法" : "输入消息";
-    entryBody.setAttribute("aria-label", isForum ? "帖子正文" : "消息内容");
-    sendEntry.textContent = isForum ? "发布帖子" : "发送";
-    sendEntry.disabled = false;
-    entryForm.reset();
-    entryStatus.textContent = "";
-    empty.hidden = true;
-    entries.replaceChildren();
-    dialog.showModal();
-    try {
-      await loadEntries(section, revision);
-    } catch {
-      if (dialog.open && revision === dialogRevision) entryStatus.textContent = "当前浏览器无法读取本地记录。";
-    }
-  });
-
-  entryForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    const section = active;
-    const revision = dialogRevision;
-    const body = entryBody.value.trim();
-    const name = section === "forum" ? postTitle.value.trim() : "";
-    if (!body || (section === "forum" && !name)) {
-      entryStatus.textContent = section === "forum" ? "请填写标题和正文。" : "请输入消息内容。";
-      return;
-    }
-
-    sendEntry.disabled = true;
-    entryStatus.textContent = "";
-    try {
-      await useStore("entries", "readwrite", store => store.add({ section, title: name, body, created: Date.now() }));
-    } catch {
-      if (dialog.open && revision === dialogRevision) {
-        entryStatus.textContent = "保存失败，请重试。";
-        sendEntry.disabled = false;
-      }
-      return;
-    }
-
-    if (!dialog.open || revision !== dialogRevision) return;
-    entryForm.reset();
-    sendEntry.disabled = false;
-    entryBody.focus();
-    try {
-      await loadEntries(section, revision);
-    } catch {
-      if (dialog.open && revision === dialogRevision) entryStatus.textContent = "内容已保存，但列表暂时无法刷新。";
-    }
-  });
 
   positionViewPill(false);
   select("chat");

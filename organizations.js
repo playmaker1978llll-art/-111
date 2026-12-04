@@ -39,6 +39,9 @@
   const profile = window.initOrganizationProfile(saveProfile);
   let selected = createRecord.id;
   let mode = "orbit";
+  let profileId;
+  let profileAbout = false;
+  const profileRoute = new URLSearchParams(location.search);
   let directoryOpener;
   let draftURL;
   let submitting = false;
@@ -287,11 +290,12 @@
     const inOrbit = mode === "orbit";
     const inProfile = mode === "mine";
     const total = tiles.length - 1;
-    const owned = tiles.find(tile => tile.record.mine)?.record;
+    const owned = tiles.find(tile => tile.record.mine && tile.record.id === profileId)?.record
+      ?? tiles.find(tile => tile.record.mine)?.record;
     view.dataset.mode = mode;
     workspace.hidden = inProfile;
     profile.article.hidden = !inProfile;
-    if (inProfile) profile.show(owned);
+    if (inProfile) profile.show(owned, profileAbout);
     directoryHeader.hidden = mode !== "all";
     preview.hidden = railControls.hidden = selection.hidden = !inOrbit;
     directoryCount.textContent = total + " 个组织";
@@ -314,7 +318,7 @@
     Object.assign(tile.record, changes);
     tile.name.textContent = changes.name;
     tile.button.setAttribute("aria-label", changes.name);
-    if (mode === "mine") profile.show(tile.record);
+    if (mode === "mine" && profileId === id) profile.show(tile.record, profileAbout);
     else if (mode === "orbit" && id === selected) showSelection();
   }
 
@@ -376,6 +380,34 @@
     else if (directoryOpener) directoryOpener.focus({ preventScroll: true });
   }
 
+  function openProfile(id, about = false) {
+    profileId = id;
+    profileAbout = about;
+    const url = new URL(location.href);
+    url.searchParams.set("organization", id);
+    if (about) url.searchParams.set("about", "1");
+    else url.searchParams.delete("about");
+    history.replaceState(null, "", url);
+    if (mode === "mine") updateMode();
+    else changeMode("mine");
+    if (about) profile.scrollToAbout();
+  }
+
+  function closeProfile() {
+    if (profileAbout) {
+      openProfile(profileId);
+      window.scrollTo(0, 0);
+      profile.heading.focus({ preventScroll: true });
+      return;
+    }
+    const url = new URL(location.href);
+    url.searchParams.delete("organization");
+    url.searchParams.delete("about");
+    history.replaceState(null, "", url);
+    profileId = undefined;
+    changeMode("orbit");
+  }
+
   function clearDraft() {
     if (draftURL) URL.revokeObjectURL(draftURL);
     draftURL = undefined;
@@ -420,20 +452,21 @@
 
   mine.addEventListener("click", async () => {
     if (!(await ready) || view.hidden || mode !== "orbit") return;
-    if (!tiles.some(tile => tile.record.mine)) {
+    const owned = tiles.find(tile => tile.record.mine);
+    if (!owned) {
       status.textContent = "你目前没有组织";
       return;
     }
     status.textContent = "";
     directoryOpener = mine;
-    changeMode("mine");
+    openProfile(owned.record.id);
   });
   all.addEventListener("click", () => {
     directoryOpener = all;
     changeMode("all");
   });
   document.getElementById("org-back").addEventListener("click", () => changeMode("orbit"));
-  document.getElementById("org-profile-back").addEventListener("click", () => changeMode("orbit"));
+  document.getElementById("org-profile-back").addEventListener("click", closeProfile);
 
   async function loadOrganizations() {
     try {
@@ -455,6 +488,20 @@
   islands.append(tiles[0].button);
   updateMode();
   const ready = loadOrganizations();
+  const requestedOrganization = profileRoute.get("organization");
+  if (requestedOrganization !== null) {
+    ready.then(loaded => {
+      if (!loaded) return;
+      document.querySelector('[aria-controls="' + view.id + '"]').click();
+      const owned = tiles.find(tile => tile.record.mine && String(tile.record.id) === requestedOrganization);
+      if (owned) {
+        directoryOpener = mine;
+        openProfile(owned.record.id, profileRoute.get("about") === "1");
+      } else {
+        status.textContent = "当前浏览器无法访问这个组织。";
+      }
+    });
+  }
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
